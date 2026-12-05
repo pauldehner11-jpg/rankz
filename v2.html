@@ -84,6 +84,7 @@ h3{margin:0;font-size:16px;line-height:1.25}
 .gr div{flex:1;display:flex;justify-content:space-between;border:1px solid var(--line);border-radius:10px;padding:6px 8px;font-size:12px;color:var(--mute)}
 .gr b{color:var(--ink)}
 .bonus{margin-top:10px;background:var(--flsoft);color:#9a3412;border-radius:10px;padding:8px 10px;font-size:13px}
+.lnk{border:0;background:none;padding:0;color:var(--blue);font-weight:700;text-decoration:underline;font-size:13px}
 .msg{background:var(--grey);border-radius:12px;padding:10px 12px;font-size:13px;white-space:pre-wrap;margin:8px 0}
 .toast{position:absolute;left:16px;right:16px;bottom:86px;background:var(--ink);color:#fff;padding:12px 14px;border-radius:14px;font-weight:600;font-size:14px;opacity:0;transform:translateY(10px);transition:.25s;pointer-events:none}
 .toast.show{opacity:1;transform:none}
@@ -96,7 +97,7 @@ h3{margin:0;font-size:16px;line-height:1.25}
   <div class="cap">
     <h1>Rankz <span style="font-size:20px;opacity:.75">v2</span></h1>
     <p>Clickable prototype by Student Rankz for ENT-1777 Design Thinking and Innovation.</p>
-    <p>Version 2, refined after testing: a clearer home screen with a grades overview, an anonymous class ranking, a weekly streak bonus, and a renamed Drop Token.</p>
+    <p>Version 2, refined after testing and feedback: a clearer home screen with grades, time estimates adjusted to your own pace, an optional anonymous ranking, a weekly streak bonus, and a renamed Drop Token.</p>
     <small>Sample data for our persona Marcus Rivera, a first-year student working about 20 hours a week.</small>
   </div>
   <div class="phone" id="app">
@@ -120,7 +121,7 @@ const I={
  clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5h4"/></svg>',
  star:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z"/></svg>'
 };
-const S={tab:'today',day:3,pts:420,streak:12,catchup:false,redeemed:[],
+const S={tab:'today',day:3,pts:420,streak:12,catchup:false,redeemed:[],pace:1.25,inRank:false,
  tasks:[
   {id:'a',course:'ENT-1777',title:'Prototype and user test',due:'Mon, Nov 30',hrs:4,n:38,steps:['Pick the screens to prototype','Build the clickable prototype','Test with 3 students','Write up the test results'],done:[true,false,false,false]},
   {id:'b',course:'MKT-2201',title:'Quiz 4 (ch. 11–13)',due:'Fri, Dec 4',hrs:2.5,n:52,steps:['Read chapter 11','Read chapters 12 and 13','Practice questions'],done:[false,false,false]},
@@ -146,7 +147,8 @@ const tabs=[['today','Today'],['plan','Plan'],['alert','Catch-up'],['rank','Rank
 const titles={today:['Hi Marcus','3 assignments due in the next 12 days'],plan:['This week','Study blocks fit around your shifts'],alert:['Catch-up','Early warnings before it gets late'],rank:['Your streak','ENT-1777 class ranking'],gift:['Rewards','Approved by Prof. Daryabegi for ENT-1777']};
 const $=id=>document.getElementById(id);
 const hrs=h=>(h%1?h.toFixed(1):h)+' h';
-const leftHrs=t=>t.hrs*t.done.filter(x=>!x).length/t.steps.length;
+const leftHrs=t=>t.hrs*S.pace*t.done.filter(x=>!x).length/t.steps.length;
+const paceTxt=()=>S.pace===1?'average pace':S.pace>1?'your pace +'+Math.round((S.pace-1)*100)+'%':'your pace '+Math.round((S.pace-1)*100)+'%';
 let tm;
 const toast=m=>{const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(tm);tm=setTimeout(()=>t.classList.remove('show'),2200)};
 
@@ -158,7 +160,7 @@ const vToday=()=>{
   const p=Math.round(t.done.filter(Boolean).length/t.steps.length*100);
   return `<div class="card"><div class="row"><span class="tag">${t.course}</span><span class="tag ${t.id==='a'?'f':''}">Due ${t.due}</span></div>
   <h3 style="margin-top:8px">${t.title}</h3>
-  <div class="est"><b>~${hrs(t.hrs)} total</b> based on ${t.n} students who did it before</div>
+  <div class="est"><b>~${hrs(Math.round(t.hrs*S.pace*2)/2)} for you</b> ${paceTxt()} · ${t.n} students needed ~${hrs(t.hrs)} <button class="lnk" data-pace="1">Adjust</button></div>
   <div class="bar"><i style="width:${p}%"></i></div>
   <ul class="steps">${t.steps.map((s,i)=>`<li><button class="chk ${t.done[i]?'on':''}" data-t="${t.id}" data-i="${i}" aria-label="Mark step done">${t.done[i]?'✓':''}</button><span class="${t.done[i]?'done':''}">${s}</span></li>`).join('')}</ul></div>`}).join('');
 };
@@ -183,7 +185,7 @@ const vRank=()=>`<div class="card"><div class="row"><div><div class="big" style=
  <div class="bonus">Keep your streak until Sunday: <b>+25 bonus points</b></div>
  <div class="dots">${['M','T','W','T','F','S','S'].map((d,i)=>`<span><i class="${i<3?'on':''}"></i>${d}</span>`).join('')}</div></div>
  <div class="card"><div class="row"><h3>ENT-1777 this week</h3><span class="tag">Gold league</span></div>
- <p class="sub" style="margin:4px 0 0">Anonymous: names are hidden, only you see your own rank.</p><ul class="lb" style="margin-top:8px">${board.map((b,i)=>`<li class="${b[3]?'me':''}"><span class="pos">${i+1}</span><span class="av" style="background:${b[3]?b[1]:'#b9b8cf'}">${b[3]?'M':'?'}</span><span>${b[3]?'You':'Student '+String.fromCharCode(65+i)}</span><span class="pts">${b[3]?S.pts:b[2]} pts</span></li>`).join('')}</ul></div>
+ ${S.inRank?`<p class="sub" style="margin:4px 0 0">Anonymous: names are hidden, only you see your own rank.</p><ul class="lb" style="margin-top:8px">${board.map((b,i)=>`<li class="${b[3]?'me':''}"><span class="pos">${i+1}</span><span class="av" style="background:${b[3]?b[1]:'#b9b8cf'}">${b[3]?'M':'?'}</span><span>${b[3]?'You':'Student '+String.fromCharCode(65+i)}</span><span class="pts">${b[3]?S.pts:b[2]} pts</span></li>`).join('')}</ul><button class="btn o" data-rank="0" style="margin-top:10px">Leave the ranking</button>`:`<p class="sub" style="margin:6px 0 12px">The class ranking is optional and anonymous. Join only if it motivates you; you can leave anytime.</p><button class="btn" data-rank="1">Join the anonymous ranking</button>`}</div>
  <div class="card"><div class="row"><h3>Class team challenge</h3><span class="tag g">86% / 90%</span></div><p class="sub" style="margin:4px 0 0">If 90% of all ENT-1777 work is on time this month, the class gets a pizza session.</p><div class="bar"><i style="width:${86/90*100}%;background:var(--ok)"></i></div></div>`;
 const vGift=()=>`<div class="card" style="background:var(--blue);color:#fff;border:0"><div class="sub" style="color:#dfe4ff">Your points</div><div class="big">${S.pts}</div><div class="sub" style="color:#dfe4ff;margin-top:4px">+20 per on-time submission, +5 per finished study block, +25 weekly streak bonus</div></div><p class="sub" style="margin:0 0 12px">Rewards are optional. You can turn them off in settings.</p>`+
  rewards.map(r=>{const got=S.redeemed.includes(r.id);const can=S.pts>=r.cost&&!got;
@@ -202,6 +204,8 @@ $('app').addEventListener('click',e=>{
  if(b.dataset.go){S.tab=b.dataset.go;return render()}
  if(b.dataset.day){S.day=+b.dataset.day;return render()}
  if(b.dataset.toast)return toast(b.dataset.toast);
+ if(b.dataset.pace){const P=[1,1.25,0.8];S.pace=P[(P.indexOf(S.pace)+1)%P.length];render();return toast('Estimates adjusted: '+paceTxt())}
+ if(b.dataset.rank){S.inRank=b.dataset.rank==='1';render();return toast(S.inRank?'You joined the anonymous ranking':'You left the ranking')}
  if(b.dataset.t){const t=S.tasks.find(x=>x.id===b.dataset.t),i=+b.dataset.i;t.done[i]=!t.done[i];
   if(t.done[i]){S.pts+=5;toast('Step done: +5 points')}else S.pts-=5;
   const y=$('scr').scrollTop;render();$('scr').scrollTop=y;return}
